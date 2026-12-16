@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #fffdf8; --ink: #1d1b18; --muted: #6f6a60;
+    --line: #e3ddd1; --accent: #c2410c; --accent-soft: #fde9dc; --ok: #3f7d4e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141311; --panel: #1c1a17; --ink: #ece7dd; --muted: #9a9387;
+            --line: #2e2b26; --accent: #f08a4b; --accent-soft: #3a2416; --ok: #7cc08c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 ui-serif, Georgia, "Times New Roman", serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+  header h1 { font-size: 34px; margin: 0 0 4px; letter-spacing: -0.5px; }
+  header p { margin: 0 0 28px; color: var(--muted);
+             font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; }
+  .keyrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+  .keyrow > label:first-child { font-weight: 600; }
+  .keyrow input[type=password], .keyrow input[type=text] {
+            flex: 1 1 260px; max-width: 380px; height: 40px; padding: 0 12px; font: inherit;
+            color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+            border-radius: 8px; outline: none; }
+  .keyrow input:focus { border-color: var(--accent); }
+  .keyrow input.missing { border-color: #b91c1c; }
+  .keyrow select { height: 40px; max-width: 260px; padding: 0 10px; font: inherit; font-size: 14px; }
+  .badge { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+           font-weight: 600; font-size: 12.5px; }
+  .keynote a { color: var(--accent); }
+  #keyMsg.error { color: #b91c1c; font-weight: 600; }
+  .keyrow .remember { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .keyrow a { color: var(--accent); }
+  .keynote { margin: 6px 0 18px; color: var(--muted); font-size: 12.5px;
+             font-family: ui-sans-serif, system-ui, sans-serif; }
+  form { display: flex; gap: 10px; flex-wrap: wrap;
+         font-family: ui-sans-serif, system-ui, sans-serif; }
+  textarea { flex: 1 1 520px; min-height: 56px; resize: vertical; padding: 14px 16px;
+             font: inherit; font-size: 16px; color: var(--ink); background: var(--panel);
+             border: 1px solid var(--line); border-radius: 10px; outline: none; }
+  textarea:focus { border-color: var(--accent); }
+  select, button { font: inherit; font-size: 15px; border-radius: 10px; padding: 0 16px; height: 56px; }
+  select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+  button { background: var(--accent); color: #fff; border: 0; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .examples { margin: 12px 0 0; display: flex; gap: 8px; flex-wrap: wrap;
+              font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; }
+  .examples button { height: auto; padding: 6px 12px; background: transparent; color: var(--muted);
+                     border: 1px solid var(--line); font-weight: 400; }
+  .examples button:hover { color: var(--ink); border-color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 300px; gap: 24px; margin-top: 32px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .report { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+            padding: 28px 32px; min-height: 240px; }
+  .report.empty { color: var(--muted); display: grid; place-items: center; text-align: center;
+                  font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; }
+  .report h2 { font-size: 21px; margin: 26px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .report h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .report h3 { font-size: 17px; margin: 18px 0 6px; }
+  .report a { color: var(--accent); }
+  .report code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+  aside { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; }
+  aside section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+                  padding: 16px 18px; margin-bottom: 16px; }
+  aside h4 { margin: 0 0 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.live { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
+  .dot.done { background: var(--ok); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #log { list-style: none; margin: 10px 0 0; padding: 0; max-height: 320px; overflow: auto; }
+  #log li { padding: 6px 0; border-top: 1px dashed var(--line); color: var(--muted); word-break: break-word; }
+  #log li b { color: var(--ink); font-weight: 600; }
+  #sources { margin: 0; padding-left: 20px; }
+  #sources li { margin-bottom: 8px; word-break: break-word; }
+  #sources a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  #sources a:hover { border-color: var(--accent); }
+  #sources small { display: block; color: var(--muted); }
+  .error { color: #b91c1c; font-weight: 600; }
+  #usage { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Research Agent</h1>
+    <p>Ask a question. The AI searches the web, reads the sources, and writes you a cited report.</p>
+  </header>
+
+  <div class="keyrow">
+    <label for="apiKey">Your API key</label>
+    <input id="apiKey" type="password" placeholder="Claude, OpenAI or Gemini key" autocomplete="off" spellcheck="false">
+    <span id="providerBadge" class="badge" hidden></span>
+    <select id="model" title="Model" hidden></select>
+    <label class="remember"><input id="remember" type="checkbox"> Remember on this device</label>
+  </div>
+  <p class="keynote">
+    Works with keys from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Claude</a>,
+    <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a> or
+    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google Gemini</a>.
+    Runs are billed to your key. It's sent only to this app's server with each request and is never saved there.
+    <span id="keyMsg"></span>
+  </p>
+
+  <form id="form">
+    <textarea id="q" placeholder="e.g. Is creatine safe for teenagers who lift?" required></textarea>
+    <select id="depth" title="How hard the AI thinks">
+      <option value="medium">Quick</option>
+      <option value="high" selected>Thorough</option>
+      <option value="xhigh">Deep dive</option>
+    </select>
+    <button id="go" type="submit">Research</button>
+  </form>
+  <div class="examples" id="examples">
+    <button type="button">What's the best budget gaming laptop right now?</button>
+    <button type="button">How do solid-state batteries work and when will EVs get them?</button>
+    <button type="button">Pros and cons of learning Rust vs Go in 2026</button>
+  </div>
+
+  <div class="grid">
+    <article id="report" class="report empty">Your report will show up here.</article>
+    <aside>
+      <section>
+        <h4>Activity</h4>
+        <div id="status"><span class="dot"></span><span id="statusText">Idle</span></div>
+        <ul id="log"></ul>
+      </section>
+      <section>
+        <h4>Sources</h4>
+        <ol id="sources"></ol>
+        <div id="noSources" style="color:var(--muted)">None yet.</div>
+      </section>
+      <section id="usageBox" hidden>
+        <h4>Usage</h4>
+        <div id="usage"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let markdown = "";
+let renderQueued = false;
+
+function setStatus(text, state) {
+  $("statusText").textContent = text;
+  $("status").querySelector(".dot").className = "dot" + (state ? " " + state : "");
+}
+function log(html) {
+  const li = document.createElement("li");
+  li.innerHTML = html;
+  $("log").appendChild(li);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } }
+function render() {
+  renderQueued = false;
+  $("report").innerHTML = DOMPurify.sanitize(marked.parse(markdown));
+  $("report").querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+}
+function queueRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(render); } }
+
+function handle(ev) {
+  switch (ev.type) {
+    case "status": setStatus(ev.text, "live"); break;
+    case "search": setStatus("Searching the web...", "live"); log(`<b>Search:</b> ${esc(ev.query)}`); break;
+    case "fetch": setStatus("Reading a page...", "live"); log(`<b>Read:</b> ${esc(hostOf(ev.url))}`); break;
+    case "results": log(`${ev.count} results`); break;
+    case "text":
+      if ($("report").classList.contains("empty")) { $("report").classList.remove("empty"); }
+      markdown += ev.text; queueRender(); break;
+    case "sources":
+      $("noSources").hidden = true;
+      for (const s of ev.sources) {
+        const li = document.createElement("li");
+        li.innerHTML = `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><small>${esc(hostOf(s.url))}</small>`;
+        $("sources").appendChild(li);
+      }
+      break;
+    case "done": {
+      setStatus("Done", "done");
+      const u = ev.usage;
+      $("usageBox").hidden = false;
+      const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+      $("usage").textContent = (ev.model ? `${ev.model} · ` : "") + `${n(u.web_searches, "search")} · ${n(u.web_fetches, "page")} read · ` +
+        `${u.input_tokens.toLocaleString()} in / ${u.output_tokens.toLocaleString()} out tokens`;
+      break;
+    }
+    case "error":
+      setStatus("Error", "");
+      log(`<span class="error">${esc(ev.text)}</span>`);
+      if (!markdown) { $("report").innerHTML = `<span class="error">${esc(ev.text)}</span>`; }
+      break;
+  }
+}
+
+async function research(question, depth) {
+  markdown = "";
+  $("report").className = "report empty";
+  $("report").textContent = "Researching...";
+  $("log").innerHTML = ""; $("sources").innerHTML = "";
+  $("noSources").hidden = false; $("usageBox").hidden = true;
+  $("go").disabled = true;
+  setStatus("Starting...", "live");
+
+  try {
+    const res = await fetch("/api/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Api-Key": $("apiKey").value.trim() },
+      body: JSON.stringify({ question, depth, model: $("model").value || null }),
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) !== -1) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (chunk.startsWith("data: ")) handle(JSON.parse(chunk.slice(6)));
+      }
+    }
+  } catch (e) {
+    handle({ type: "error", text: "Lost connection to the server: " + e.message });
+  } finally {
+    $("go").disabled = false;
+    if (markdown) render();
+  }
+}
+
+// Opened by double-clicking the file? The page needs the Python server behind it.
+const OPENED_AS_FILE = location.protocol === "file:";
+if (OPENED_AS_FILE) {
+  $("report").innerHTML =
+    '<span class="error">This page was opened as a file, so it can\'t reach the research server.<br>' +
+    'Start it with <code>.venv\\Scripts\\python app.py</code>, then open ' +
+    '<a href="http://localhost:8000">http://localhost:8000</a>.</span>';
+  $("go").disabled = true;
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (OPENED_AS_FILE) return;
+  if (!$("apiKey").value.trim()) {
+    $("apiKey").classList.add("missing"); $("apiKey").focus();
+    setStatus("Enter your API key first", "");
+    return;
+  }
+  const q = $("q").value.trim();
+  if (q) research(q, $("depth").value);
+});
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); }
+});
+// API key: kept in memory only, unless the user ticks "Remember on this device".
+const KEY_STORE = "research-agent-api-key";
+const MODEL_STORE = "research-agent-model";
+function syncKeyStore() {
+  const k = $("apiKey").value.trim();
+  if ($("remember").checked && k) localStorage.setItem(KEY_STORE, k);
+  else localStorage.removeItem(KEY_STORE);
+}
+
+// Which provider a key belongs to, from how it starts (the server checks this too).
+function detectProvider(key) {
+  if (key.startsWith("sk-ant-")) return "Claude";
+  if (key.startsWith("AIza")) return "Gemini";
+  if (key.startsWith("sk-")) return "OpenAI";
+  return null;
+}
+function keyMsg(text, isError) {
+  $("keyMsg").textContent = text || "";
+  $("keyMsg").className = isError ? "error" : "";
+}
+
+// Ask the provider which models this key can use, and fill the dropdown.
+let modelsReqId = 0;
+async function loadModels() {
+  const key = $("apiKey").value.trim();
+  const provider = detectProvider(key);
+  const reqId = ++modelsReqId;
+  $("providerBadge").hidden = !provider;
+  $("providerBadge").textContent = provider || "";
+  $("model").hidden = true; $("model").innerHTML = "";
+  if (!key) { keyMsg(""); return; }
+  if (!provider) { keyMsg("Didn't recognise that key. Claude keys start with sk-ant-, OpenAI with sk-, Gemini with AIza.", true); return; }
+  if (OPENED_AS_FILE) return;
+  keyMsg("Checking key...");
+  try {
+    const res = await fetch("/api/models", { method: "POST", headers: { "X-Api-Key": key } });
+    const data = await res.json();
+    if (reqId !== modelsReqId) return;  // the key changed while we were waiting
+    if (data.error) { keyMsg(data.error, true); return; }
+    const remembered = localStorage.getItem(MODEL_STORE);
+    const pick = data.models.some((m) => m.id === remembered) ? remembered : data.default;
+    for (const m of data.models) {
+      const opt = document.createElement("option");
+      opt.value = m.id; opt.textContent = m.label;
+      opt.selected = m.id === pick;
+      $("model").appendChild(opt);
+    }
+    $("model").hidden = false;
+    keyMsg("");
+  } catch (e) {
+    if (reqId === modelsReqId) keyMsg("Couldn't check the key: " + e.message, true);
+  }
+}
+let keyTimer;
+$("apiKey").addEventListener("input", () => {
+  $("apiKey").classList.remove("missing"); syncKeyStore();
+  $("model").hidden = true; $("model").innerHTML = "";  // don't send a model from a previous key
+  clearTimeout(keyTimer); keyTimer = setTimeout(loadModels, 500);
+});
+$("remember").addEventListener("change", syncKeyStore);
+$("model").addEventListener("change", () => localStorage.setItem(MODEL_STORE, $("model").value));
+
+const saved = localStorage.getItem(KEY_STORE);
+if (saved) { $("apiKey").value = saved; $("remember").checked = true; loadModels(); }
+
+$("examples").addEventListener("click", (e) => {
+  if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; $("q").focus(); }
+});
+</script>
+</body>
+</html>
