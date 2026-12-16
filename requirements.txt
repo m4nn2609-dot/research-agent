@@ -1,5 +1,5 @@
-anthropic
-openai
-google-genai
-fastapi
-uvicorn
+anthropic==2.22.0
+openai==3.71.0
+google-genai==3.11.0
+fastapi==0.168.1
+uvicorn==0.58.0

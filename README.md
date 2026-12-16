@@ -33,6 +33,12 @@ Terminal version: set `RESEARCH_API_KEY` to any supported key, then:
 .venv\Scripts\python research_agent.py "your question here"
 ```
 
+## Deploy
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/m4nn2609-dot/research-agent)
+
+`render.yaml` sets up a free Render web service: it installs `requirements.txt`, runs uvicorn on Render's `$PORT`, and health-checks `/healthz`. No secrets are needed, because users bring their own keys. Free services sleep after about 15 minutes idle, so the first visit after that takes about a minute to wake up.
+
 ## Keys and privacy
 
 The key travels to this app's server in the `X-Api-Key` header with each request. The server uses it for that request only and never stores or logs it. It's kept in the browser only if you tick "Remember on this device". If you put this online for other people, serve it over HTTPS.

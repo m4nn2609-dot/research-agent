@@ -6,6 +6,8 @@ and never stored or logged by the server.
 """
 
 import json
+import queue
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Header
@@ -30,6 +32,11 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
 @app.post("/api/models")
 def models(x_api_key: str | None = Header(default=None)):
     key = (x_api_key or "").strip()
@@ -38,8 +45,33 @@ def models(x_api_key: str | None = Header(default=None)):
     return JSONResponse(list_models(key))
 
 
+HEARTBEAT_SECONDS = 15
+_END = object()
+
+
 def _sse(events):
-    for event in events:
+    """Turn events into Server-Sent Events, with a comment line every few seconds while
+    the model is quietly thinking, so hosting proxies don't close an idle connection."""
+    q: queue.Queue = queue.Queue()
+
+    def pump():
+        try:
+            for event in events:
+                q.put(event)
+        except Exception as e:  # never leave the client hanging
+            q.put({"type": "error", "text": f"{type(e).__name__}: {e}"})
+        finally:
+            q.put(_END)
+
+    threading.Thread(target=pump, daemon=True).start()
+    while True:
+        try:
+            event = q.get(timeout=HEARTBEAT_SECONDS)
+        except queue.Empty:
+            yield ": keep-alive\n\n"
+            continue
+        if event is _END:
+            return
         yield f"data: {json.dumps(event)}\n\n"
 
 
@@ -59,6 +91,9 @@ def research(req: ResearchRequest, x_api_key: str | None = Header(default=None))
 
 
 if __name__ == "__main__":
+    # Local run. Hosts like Render start uvicorn themselves (see render.yaml).
+    import os
+
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8000")))
